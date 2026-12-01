@@ -285,6 +285,7 @@ module.exports = async function handler(req, res) {
         const itemNames = [];
         let customerName = '';
         let creditApplied = 0;
+        let alreadyPaid = false;
         let promoSnapshot = null, promoSnapshot2 = null, earlyBirdSnapshot = null, orderCreatedAt = null, intlShipping = null;
         snap.forEach(doc => {
             const o = doc.data();
@@ -303,7 +304,13 @@ module.exports = async function handler(req, res) {
             if (!earlyBirdSnapshot && o.earlyBirdSnapshot) earlyBirdSnapshot = o.earlyBirdSnapshot;
             if (!orderCreatedAt && o.createdAt) orderCreatedAt = o.createdAt;
             if (!intlShipping && o.shippingMethod === 'intl' && o.intlShipping) intlShipping = o.intlShipping;
+            if (o.ecpayPaidAt) alreadyPaid = true;
         });
+        if (alreadyPaid) {
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.status(200).send(`<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>已付款</title></head><body style="font-family:sans-serif;text-align:center;padding:3em 1.5em;"><p style="font-size:18px;font-weight:bold;">這筆訂單已經付款完成囉 ✅</p><p><a href="${SITE_URL}/?go=orders">查看我的訂單</a></p></body></html>`);
+            return;
+        }
         const itemTotal = Object.values(codeGroups).reduce((s, cg) => s + cg.subtotal, 0);
         if (itemTotal <= 0) {
             res.status(400).send('訂單金額異常');
@@ -375,9 +382,15 @@ module.exports = async function handler(req, res) {
         const pad = (n) => String(n).padStart(2, '0');
         const tradeDate = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
+        // ✅ 每次前往付款都給綠界一個新的交易編號（原本的編號 + 時間），
+        // 客人第一次沒刷成功、回來再按一次付款時，才不會被綠界擋「訂單編號重覆」(10300028)。
+        // 原本的編號放在 CustomField1，付款成功通知時用它找回訂單。
+        const stamp = Date.now().toString(36).toUpperCase().slice(-7);
+        const ecpayNo = (tradeNo.length <= 13 ? tradeNo : tradeNo.slice(0, 13)) + stamp;
         const params = {
             MerchantID: MERCHANT_ID,
-            MerchantTradeNo: tradeNo,
+            MerchantTradeNo: ecpayNo,
+            CustomField1: tradeNo,
             MerchantTradeDate: tradeDate,
             PaymentType: 'aio',
             TotalAmount: String(Math.round(totalAmount)),
