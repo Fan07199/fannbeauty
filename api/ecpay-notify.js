@@ -60,7 +60,9 @@ module.exports = async function handler(req, res) {
             return;
         }
 
-        const tradeNo = body.MerchantTradeNo;
+        // ✅ 結帳時把訂單原本的編號放在 CustomField1（MerchantTradeNo 每次付款都不一樣），優先用它找訂單
+        const cf1 = typeof body.CustomField1 === 'string' && /^[A-Za-z0-9]{1,20}$/.test(body.CustomField1) ? body.CustomField1 : '';
+        const tradeNo = cf1 || body.MerchantTradeNo;
         const rtnCode = body.RtnCode;
         if (!tradeNo) {
             res.status(200).send('0|Missing MerchantTradeNo');
@@ -79,7 +81,8 @@ module.exports = async function handler(req, res) {
                         status: 'completed',
                         paymentMethod: 'credit_card',
                         ecpayPaidAt: new Date().toISOString(),
-                        ecpayTradeAmt: body.TradeAmt || null
+                        ecpayTradeAmt: body.TradeAmt || null,
+                        ecpayPayNo: body.MerchantTradeNo || null
                     }, { merge: true });
                 });
                 await batch.commit();
