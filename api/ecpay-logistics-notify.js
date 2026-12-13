@@ -92,6 +92,9 @@ module.exports = async function handler(req, res) {
                 || /成功取件|已取件|取件完成|已取貨|取貨完成/.test(rtnMsg);
             const isArrived = ['2073', '2063', '3018'].includes(logisticsStatus)
                 || /(送達|配達).{0,6}門市|已到店/.test(rtnMsg);
+            // 客人沒取貨、包裹退回（例：「賣家已取退回包裹」「逾期未取」）→ 記 returnedAt，後台會當作棄單、不算業績
+            const isReturned = !isPickedUp && /退回|退貨|逾期未取|未取件/.test(rtnMsg);
+            if (isReturned) logisticsInfo.returnedAt = logisticsInfo.updatedAt;
             if (isPickedUp) logisticsInfo.pickedUpAt = logisticsInfo.updatedAt;
             if (isArrived) logisticsInfo.arrivedAt = logisticsInfo.updatedAt;
 
