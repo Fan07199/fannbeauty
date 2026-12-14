@@ -105,6 +105,27 @@ module.exports = async function handler(req, res) {
             });
             await batch.commit();
 
+            // ✅ 包裹退回＝棄單：把這位客人的手機／LINE 加進「貨到付款限制」名單（只存雜湊，不存原始號碼），下次只能匯款或刷卡
+            if (isReturned) {
+                try {
+                    const h = (k) => crypto.createHash('sha256').update(k).digest('hex').slice(0, 20);
+                    const keys = new Set();
+                    snap.forEach(doc => {
+                        const o = doc.data() || {};
+                        let ph = String(o.cvsPhone || '').replace(/\D/g, '');
+                        if (ph.startsWith('886')) ph = '0' + ph.slice(3);
+                        if (ph.length >= 9) keys.add('p:' + ph);
+                        if (o.lineUserId) keys.add('l:' + o.lineUserId);
+                    });
+                    if (keys.size) {
+                        await db.doc(`artifacts/${APP_ID}/public/data/settings/codBlock`).set({
+                            h: admin.firestore.FieldValue.arrayUnion(...[...keys].map(h)),
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                    }
+                } catch (e) { console.error('codBlock update failed:', e); }
+            }
+
             if (isPickedUp || isArrived) {
                 console.log('ecpay-logistics-notify:', isPickedUp ? '客人已取件' : '包裹已到店', { tradeNo, logisticsStatus, rtnMsg });
             }
