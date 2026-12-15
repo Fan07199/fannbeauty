@@ -14,6 +14,7 @@
 
 const admin = require('firebase-admin');
 const crypto = require('crypto');
+const newebpay = require('./_newebpay');
 
 if (!admin.apps.length) {
     admin.initializeApp({
@@ -377,6 +378,14 @@ module.exports = async function handler(req, res) {
         // ✅ 除錯用：不含任何密鑰，只印出「用了哪個商店代號、打去正式站還是測試站」，
         // 方便在 Vercel 的 Logs 分頁對照，確認環境變數有沒有生效
         console.log('ecpay-checkout debug:', { MERCHANT_ID, isProd, ECPAY_HOST, hasHashKey: !!process.env.ECPAY_HASH_KEY, hasHashIv: !!process.env.ECPAY_HASH_IV, rawStage: process.env.ECPAY_STAGE });
+
+        // ✅ 後台「刷卡金流」選藍新，而且藍新金鑰都設定好了 → 改送藍新付款頁（金額一樣用上面後端算好的）
+        if (storeConfig.cardProvider === 'newebpay' && newebpay.configured()) {
+            console.log('card checkout via NewebPay', { tradeNo, totalAmount });
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.status(200).send(newebpay.formHtml({ tradeNo, amount: totalAmount, itemDesc: itemNames.join(' ').slice(0, 50), siteUrl: SITE_URL, customerName }));
+            return;
+        }
 
         const now = new Date();
         const pad = (n) => String(n).padStart(2, '0');
