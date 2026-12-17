@@ -80,7 +80,8 @@ const formHtml = ({ tradeNo, amount, itemDesc, email, siteUrl, customerName }) =
         Email: email || '',
         EmailModify: 1,
         LoginType: 0,
-        CREDIT: 1
+        CREDIT: 1,
+        APPLEPAY: 1 // 藍新 Apple Pay（幕前支付）：只有 iPhone／iPad／Mac 的 Safari 會看到
     };
     const tradeInfo = encrypt(toQuery(info), c);
     const fields = { MerchantID: c.merchantId, TradeInfo: tradeInfo, TradeSha: sha(tradeInfo, c), Version: '2.0' };
