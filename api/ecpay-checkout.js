@@ -288,6 +288,7 @@ module.exports = async function handler(req, res) {
         let creditApplied = 0;
         let alreadyPaid = false;
         let promoSnapshot = null, promoSnapshot2 = null, earlyBirdSnapshot = null, orderCreatedAt = null, intlShipping = null;
+        const csSnapshot = [];
         snap.forEach(doc => {
             const o = doc.data();
             const qty = Number(o.quantity) || 1;
@@ -303,6 +304,7 @@ module.exports = async function handler(req, res) {
             if (!promoSnapshot && o.promoSnapshot) promoSnapshot = o.promoSnapshot;
             if (!promoSnapshot2 && o.promoSnapshot2) promoSnapshot2 = o.promoSnapshot2;
             if (!earlyBirdSnapshot && o.earlyBirdSnapshot) earlyBirdSnapshot = o.earlyBirdSnapshot;
+            if (Array.isArray(o.csSnapshot)) csSnapshot.push(...o.csSnapshot);
             if (!orderCreatedAt && o.createdAt) orderCreatedAt = o.createdAt;
             if (!intlShipping && o.shippingMethod === 'intl' && o.intlShipping) intlShipping = o.intlShipping;
             if (o.ecpayPaidAt) alreadyPaid = true;
@@ -334,6 +336,10 @@ module.exports = async function handler(req, res) {
             const p = doc.data();
             const code = (p.code || '').trim().toUpperCase();
             if (code) productsByCode[code] = p;
+        });
+        // ✅ 包色優惠／組合價用下單當時存在訂單上的設定（csSnapshot），之後商品關掉優惠也不會讓舊訂單變貴
+        csSnapshot.forEach(z => {
+            if (z && z.c) productsByCode[z.c] = { ...(productsByCode[z.c] || {}), colorSetPromo: z.cs || null, comboPromo: z.cb || null };
         });
         const promoDiscount = calcGrandDiscount(codeGroups, itemTotal, p1, p2, eb)
             + colorSetDiscount(codeGroups, productsByCode).discount;
