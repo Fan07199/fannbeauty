@@ -67,8 +67,13 @@ module.exports = async function handler(req, res) {
         }
 
         const db = admin.firestore();
-        const snap = await db.collection(`artifacts/${APP_ID}/public/data/orders`)
+        let snap = await db.collection(`artifacts/${APP_ID}/public/data/orders`)
             .where('cvsLogistics.tradeNo', '==', tradeNo).get();
+        // 賣家可能在包裹還沒取貨前就把訂單「歸檔」了，這時候訂單在 archivedOrders，也要更新到店／取貨狀態
+        if (snap.empty) {
+            snap = await db.collection(`artifacts/${APP_ID}/public/data/archivedOrders`)
+                .where('cvsLogistics.tradeNo', '==', tradeNo).get();
+        }
 
         if (!snap.empty) {
             const rtnCode = String(body.RtnCode || '');
